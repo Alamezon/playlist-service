@@ -1,0 +1,20 @@
+@"
+# Go
+/bin/
+/dist/
+/*.exe
+*.test
+*.out
+
+# IDE
+.vscode/
+.idea/
+
+# Env/local
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+"@ | Out-File -Encoding utf8 .gitignore

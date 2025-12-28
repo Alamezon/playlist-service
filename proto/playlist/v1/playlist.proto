@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package playlist.v1;
+
+option go_package = "github.com/Alamezon/playlist-service/gen/playlist/v1;playlistv1";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// PlaylistService — сервис управления плейлистами.
+// Аутентификация: ожидается токен в metadata (например, "authorization").
+// Ошибки:
+// - INVALID_ARGUMENT (400) — некорректные параметры
+// - UNAUTHENTICATED (401) — нет/невалидный токен
+// - PERMISSION_DENIED (403) — нет прав
+// - NOT_FOUND (404) — объект не найден
+// - INTERNAL (500) — внутренние ошибки
+service PlaylistService {
+  rpc CreatePlaylist(CreatePlaylistRequest) returns (Playlist);
+  rpc GetPlaylist(GetPlaylistRequest) returns (Playlist);
+
+  rpc AddTrack(AddTrackRequest) returns (google.protobuf.Empty);
+  rpc RemoveTrack(RemoveTrackRequest) returns (google.protobuf.Empty);
+
+  rpc UpdatePlaylist(UpdatePlaylistRequest) returns (Playlist);
+  rpc DeletePlaylist(DeletePlaylistRequest) returns (google.protobuf.Empty);
+
+  // Like — поставить/снять лайк (toggle через флаг).
+  rpc LikePlaylist(LikePlaylistRequest) returns (LikePlaylistResponse);
+
+  // Поиск плейлистов
+  rpc SearchPlaylists(SearchPlaylistsRequest) returns (SearchPlaylistsResponse);
+}
+
+// ===== Основные сущности =====
+
+message Playlist {
+  string id = 1;
+  string owner_user_id = 2;
+  string title = 3;
+  string description = 4;
+  bool is_public = 5;
+  uint64 like_count = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+
+  repeated PlaylistTrack tracks = 9; // заполняется только если include_tracks=true
+}
+
+message PlaylistTrack {
+  string track_id = 1;
+  int32 position = 2;
+  google.protobuf.Timestamp added_at = 3;
+}
+
+// ===== Requests / Responses =====
+
+message CreatePlaylistRequest {
+  string title = 1;               // required
+  string description = 2;         // optional
+  bool is_public = 3;             // default false
+}
+
+message GetPlaylistRequest {
+  string playlist_id = 1;         // required
+  bool include_tracks = 2;        // если true — вернуть tracks
+}
+
+message AddTrackRequest {
+  string playlist_id = 1;         // required
+  string track_id = 2;            // required
+
+  // position:
+  // 0 -> append в конец (по умолчанию)
+  // >0 -> вставить на позицию (поведение определяется сервером)
+  uint32 position = 3;
+}
+
+message RemoveTrackRequest {
+  string playlist_id = 1;         // required
+  string track_id = 2;            // required
+}
+
+message UpdatePlaylistRequest {
+  string playlist_id = 1;         // required
+
+  // Частичное обновление через oneof.
+  oneof title_update {
+    string title = 2;
+  }
+  oneof description_update {
+    string description = 3;
+  }
+  oneof public_update {
+    bool is_public = 4;
+  }
+}
+
+message DeletePlaylistRequest {
+  string playlist_id = 1;         // required
+}
+
+message LikePlaylistRequest {
+  string playlist_id = 1;         // required
+  bool like = 2;                  // true = like, false = unlike
+}
+
+message LikePlaylistResponse {
+  uint64 like_count = 1;
+}
+
+// ===== Поиск =====
+
+message SearchPlaylistsRequest {
+  // Текст запроса (может быть пустым -> листинг/фильтрация).
+  string query = 1;
+
+  // true -> искать только публичные (например, для гостевого режима).
+  bool only_public = 2;
+
+  // Пагинация.
+  uint32 limit = 3;               // рекомендуемо 20..100
+  uint32 offset = 4;
+
+  // Фильтр по владельцу (например, "мои плейлисты").
+  // На стороне сервиса можно дополнительно проверять, что requester == owner_user_id,
+  // иначе игнорировать/запрещать.
+  string owner_user_id = 5;
+}
+
+message SearchPlaylistsResponse {
+  repeated Playlist playlists = 1;
+  uint32 next_offset = 2; // 0 если следующей страницы нет
+}

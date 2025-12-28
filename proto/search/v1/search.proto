@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package search.v1;
+
+option go_package = "github.com/Alamezon/playlist-service/gen/search/v1;searchv1";
+
+import "google/protobuf/struct.proto";
+
+service SearchService {
+  // Execute — общий поиск по сущностям.
+  // Важно: мы используем это как внешний контракт для клиента;
+  // реальная схема может отличаться — подгоним позже при интеграции.
+  rpc Execute(SearchRequest) returns (SearchResponse);
+}
+
+message SearchRequest {
+  string query = 1;
+  uint32 limit = 2;
+  uint32 offset = 3;
+
+  // Простейшие фильтры (например entity_type=playlist, owner_user_id=..., only_public=true)
+  // Значения кладём как JSON-подобные типы, чтобы не плодить поля.
+  google.protobuf.Struct filters = 4;
+}
+
+message SearchHit {
+  string entity_type = 1;  // например: "playlist"
+  string id = 2;           // id найденной сущности (playlist_id)
+  double score = 3;
+
+  // Небольшой payload, который поиск может вернуть (title/description и т.п.)
+  google.protobuf.Struct payload = 4;
+}
+
+message SearchResponse {
+  repeated SearchHit hits = 1;
+}

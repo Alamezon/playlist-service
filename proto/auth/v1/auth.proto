@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package auth.v1;
+
+option go_package = "github.com/Alamezon/playlist-service/gen/auth/v1;authv1";
+
+service AuthService {
+  // ValidateToken — валидирует токен и возвращает user_id.
+  // Ошибки предполагаются на уровне gRPC status:
+  // - UNAUTHENTICATED (401) — токен невалидный/истёк/отсутствует
+  // - INTERNAL (500) — ошибка сервиса авторизации
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+}
+
+message ValidateTokenRequest {
+  string token = 1; // Например "Bearer <jwt>" или просто "<jwt>" — договоримся позже.
+}
+
+message ValidateTokenResponse {
+  string user_id = 1;
+}

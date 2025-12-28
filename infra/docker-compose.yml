@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: playlist-postgres
+    environment:
+      POSTGRES_DB: playlist
+      POSTGRES_USER: playlist
+      POSTGRES_PASSWORD: playlist
+    ports:
+      - "5433:5432"
+    volumes:
+      - playlist_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U playlist -d playlist"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  playlist-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: playlist-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GRPC_PORT: "8090"
+      DB_DSN: "postgres://playlist:playlist@postgres:5432/playlist?sslmode=disable"
+
+      # Связь с авторизацией:
+      # Если у тебя есть реальный auth-service — укажи адрес (например auth:8081 или host.docker.internal:xxxx).
+      # Если оставить пустым — будет использоваться noop client (но interceptor всё равно требует token).
+      AUTH_ADDR: ""
+      AUTH_TIMEOUT: "2s"
+
+      # Контракт с search (для проверки существования треков, если включено):
+      SEARCH_ADDR: ""
+      SEARCH_TIMEOUT: "2s"
+
+      VALIDATE_TRACKS: "false"
+      VALIDATE_TRACKS_STRICT: "false"
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
+
+volumes:
+  playlist_pgdata:
